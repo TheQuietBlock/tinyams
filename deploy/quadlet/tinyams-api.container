@@ -1,0 +1,32 @@
+# server.py: live data proxy (/api/*) and parked-aircraft memory.
+# Listens on 127.0.0.1:8000 inside the pod only; nginx is the only way in.
+[Unit]
+Description=Tiny Schiphol API (server.py)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=localhost/tinyams-api:latest
+ContainerName=tinyams-api
+Pod=tinyams.pod
+
+Environment=PARKED_DIR=/data
+Volume=tinyams-parked.volume:/data:U,Z
+
+ReadOnly=true
+DropCapability=ALL
+NoNewPrivileges=true
+
+HealthCmd=python3 -c "import urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8000/api/route', headers={'Host': '127.0.0.1:8000'}), timeout=3)"
+HealthInterval=30s
+HealthTimeout=5s
+HealthRetries=3
+HealthStartPeriod=10s
+
+[Service]
+Restart=always
+RestartSec=5
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target

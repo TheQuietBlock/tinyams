@@ -1,0 +1,6 @@
+# Persistent storage for parked.json (aircraft parked at the gate).
+[Unit]
+Description=Tiny Schiphol parked-aircraft data
+
+[Volume]
+VolumeName=tinyams-parked

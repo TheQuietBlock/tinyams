@@ -1,0 +1,14 @@
+# Tiny Schiphol live-data proxy on Cloudflare Workers.  Deploy: npx wrangler deploy
+name = "tinyams-api"
+main = "index.js"
+compatibility_date = "2026-11-01"
+
+# Every two minutes: remember parked aircraft (see index.js, scheduled).
+[triggers]
+crons = ["*/2 * * * *"]
+
+# Shared memory of parked aircraft. Create it once with:  npx wrangler@3 kv namespace create PARKED
+# and put the id it prints here.
+[[kv_namespaces]]
+binding = "PARKED"
+id = "f92a5c5b357a4a7eac2bdface338045f"

@@ -1,0 +1,30 @@
+# nginx: static files + reverse proxy to server.py on 127.0.0.1:8000.
+[Unit]
+Description=Tiny Schiphol web (nginx)
+Requires=tinyams-api.service
+After=tinyams-api.service
+
+[Container]
+Image=localhost/tinyams-web:latest
+ContainerName=tinyams-web
+Pod=tinyams.pod
+
+ReadOnly=true
+Tmpfs=/tmp:rw,noexec,nosuid
+Tmpfs=/var/cache/nginx:rw,noexec,nosuid
+DropCapability=ALL
+NoNewPrivileges=true
+
+HealthCmd=wget -q -O /dev/null http://127.0.0.1:8080/
+HealthInterval=30s
+HealthTimeout=5s
+HealthRetries=3
+HealthStartPeriod=10s
+
+[Service]
+Restart=always
+RestartSec=5
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target

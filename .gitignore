@@ -1,0 +1,9 @@
+node_modules/
+parked.json
+.DS_Store
+__pycache__/
+.claude/
+out/
+data/
+site/
+models/src-*/

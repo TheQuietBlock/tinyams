@@ -1,0 +1,22 @@
+# Tiny Schiphol web container: static files + reverse proxy to server.py.
+# Build from the repository root:
+#   podman build -f deploy/Containerfile.web -t localhost/tinyams-web:latest .
+FROM docker.io/nginxinc/nginx-unprivileged:1.27-alpine
+
+USER root
+RUN rm -rf /usr/share/nginx/html/* /etc/nginx/conf.d/*
+COPY deploy/nginx.conf /etc/nginx/nginx.conf
+
+# Only the public files. Not .git, server.py, tools/, render/, models/ or worker/.
+COPY index.html app.js data.js /usr/share/nginx/html/
+COPY planes/ /usr/share/nginx/html/planes/
+
+# Precompressed copies for gzip_static, so data.js is not compressed on every request.
+RUN cd /usr/share/nginx/html \
+ && gzip -k -9 index.html app.js data.js planes/*.json \
+ && chmod -R a+rX,go-w /usr/share/nginx/html \
+ && nginx -t \
+ && rm -rf /tmp/* /var/cache/nginx/*
+
+USER 101
+EXPOSE 8080

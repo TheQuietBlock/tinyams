@@ -1,0 +1,13 @@
+# Tiny Schiphol pod: web (nginx) + api (server.py) share one network namespace,
+# so nginx reaches server.py on 127.0.0.1:8000 and only port 8080 is published.
+[Unit]
+Description=Tiny Schiphol pod
+
+[Pod]
+PodName=tinyams
+# Change the host side to move the site, e.g. 127.0.0.1:8080:8080 for a local
+# reverse proxy only.
+PublishPort=8080:8080
+
+[Install]
+WantedBy=default.target

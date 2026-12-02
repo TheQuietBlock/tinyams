@@ -1,0 +1,8 @@
+# Build context for deploy/Containerfile.*: send only what the images copy.
+*
+!index.html
+!app.js
+!data.js
+!planes/
+!server.py
+!deploy/nginx.conf

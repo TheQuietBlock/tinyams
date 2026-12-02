@@ -1,0 +1,24 @@
+# Tiny Schiphol API container: server.py for the live data (/api/*), no pip dependencies.
+# Build from the repository root:
+#   podman build -f deploy/Containerfile.api -t localhost/tinyams-api:latest .
+FROM docker.io/library/python:3.13-alpine
+
+RUN addgroup -S -g 10001 tinyams \
+ && adduser -S -D -H -u 10001 -G tinyams -s /sbin/nologin tinyams \
+ && mkdir -p /app /data \
+ && chown 10001:10001 /data
+
+COPY --chmod=0644 server.py /app/server.py
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PORT=8000 \
+    PARKED_DIR=/data
+
+USER 10001
+WORKDIR /app
+VOLUME /data
+EXPOSE 8000
+# Python as PID 1 ignores SIGTERM; SIGINT stops serve_forever() right away.
+STOPSIGNAL SIGINT
+CMD ["python3", "/app/server.py"]
