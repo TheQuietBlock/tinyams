@@ -1,7 +1,7 @@
 # Tiny Schiphol web container: static files + reverse proxy to server.py.
 # Build from the repository root:
 #   podman build -f deploy/Containerfile.web -t localhost/tinyams-web:latest .
-FROM docker.io/nginxinc/nginx-unprivileged:1.27-alpine
+FROM docker.io/nginxinc/nginx-unprivileged:stable-alpine
 
 USER root
 RUN rm -rf /usr/share/nginx/html/* /etc/nginx/conf.d/*
