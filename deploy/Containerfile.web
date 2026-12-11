@@ -1,7 +1,12 @@
 # Tiny Schiphol web container: static files + reverse proxy to server.py.
 # Build from the repository root:
 #   podman build -f deploy/Containerfile.web -t localhost/tinyams-web:latest .
-FROM docker.io/nginxinc/nginx-unprivileged:stable-alpine
+# Official image, run as UID 101 (the image's nginx user). nginxinc/nginx-unprivileged lags behind on
+# security releases (stuck at 1.30.6 in December 2026); deploy/nginx.conf makes it unprivileged.
+FROM docker.io/library/nginx:stable-alpine
+
+# Skip the entrypoint's informational output; conf.d is emptied below, so its scripts have nothing to change.
+ENV NGINX_ENTRYPOINT_QUIET_LOGS=1
 
 USER root
 RUN rm -rf /usr/share/nginx/html/* /etc/nginx/conf.d/*
