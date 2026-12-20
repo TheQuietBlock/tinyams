@@ -4,7 +4,7 @@ Two containers in one pod:
 
 | Container | Image | Role |
 | --- | --- | --- |
-| `tinyams-web` | `localhost/tinyams-web` (from `nginxinc/nginx-unprivileged:1.27-alpine`) | Serves `index.html`, `app.js`, `data.js` and `planes/` on port 8080, proxies `/api/(planes\|route\|aircraft)` to server.py |
+| `tinyams-web` | `localhost/tinyams-web` (from `nginx:stable-alpine`, run as UID 101) | Serves `index.html`, `app.js`, `data.js` and `planes/` on port 8080, proxies `/api/(planes\|route\|aircraft)` to server.py |
 | `tinyams-api` | `localhost/tinyams-api` (from `python:3.13-alpine`, UID 10001) | `server.py`: live data and parked-aircraft memory, on `127.0.0.1:8000` inside the pod only |
 
 The pod publishes only port 8080. Both containers have a read-only root filesystem, no capabilities and
