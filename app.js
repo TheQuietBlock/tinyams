@@ -1025,7 +1025,7 @@ function renderFlights() {
   $('flList').innerHTML = arr.length ? arr.map(o => {
     const r = routeOf(o), l = livOf(o.call), cs = r && r.callsign_iata ? r.callsign_iata : o.call;
     const rt = r ? `${(r.origin && (r.origin.municipality || r.origin.iata_code)) || '?'} → ${(r.destination && (r.destination.municipality || r.destination.iata_code)) || '?'}` : (l.name || o.type || '');
-    return `<div class="fl" data-id="${esc(o.id)}"><div class="sw" style="background:${l.tail}"></div><b>${esc(cs)}</b><span class="a">${esc(o.ground ? status(o) : nf(o.ft) + ' ft')}</span><span class="r">${esc(rt)}${o.type ? ' · ' + esc(o.type) : ''}</span></div>`;
+    return `<div class="fl" data-id="${esc(o.id)}"><div class="sw" style="background:${esc(l.tail)}"></div><b>${esc(cs)}</b><span class="a">${esc(o.ground ? status(o) : nf(o.ft) + ' ft')}</span><span class="r">${esc(rt)}${o.type ? ' · ' + esc(o.type) : ''}</span></div>`;
   }).join('') : '<div class="row" style="color:var(--mute)">Geen vluchten in deze lijst</div>';
 }
 function fillCard(full) {
@@ -1180,7 +1180,7 @@ function renderBoard() {
   const list = $('bList'); if (!list) return;
   const rows = boardRows(bTab), keep = list.scrollTop;
   $('bCity').textContent = bTab === 'arr' ? 'Van' : 'Naar';
-  list.innerHTML = rows.length ? rows.slice(0, 60).map((r) => `<div class="brow" data-id="${esc(r.o.id)}"><i style="background:${r.tail}"></i><div><b>${esc(r.flight)}</b><small>${esc(r.type)}</small></div><div class="city">${esc(r.city)}</div><div class="st ${r.cls}">${r.time ? `<em>${esc(r.time)}</em>` : ''}${esc(r.st)}</div></div>`).join('')
+  list.innerHTML = rows.length ? rows.slice(0, 60).map((r) => `<div class="brow" data-id="${esc(r.o.id)}"><i style="background:${esc(r.tail)}"></i><div><b>${esc(r.flight)}</b><small>${esc(r.type)}</small></div><div class="city">${esc(r.city)}</div><div class="st ${esc(r.cls)}">${r.time ? `<em>${esc(r.time)}</em>` : ''}${esc(r.st)}</div></div>`).join('')
     : `<div class="bempty">${bTab === 'arr' ? 'Nu geen naderende vluchten in beeld.' : 'Nu geen vertrekkende vluchten in beeld.'}</div>`;
   list.scrollTop = keep;
 }

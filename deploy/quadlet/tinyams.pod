@@ -5,9 +5,9 @@ Description=Tiny Schiphol pod
 
 [Pod]
 PodName=tinyams
-# Change the host side to move the site, e.g. 127.0.0.1:8080:8080 for a local
-# reverse proxy only.
-PublishPort=8080:8080
+# Bound to loopback by default for a local TLS-terminating reverse proxy.
+# Change the host side to publish on a LAN interface if needed.
+PublishPort=127.0.0.1:8080:8080
 
 [Install]
 WantedBy=default.target

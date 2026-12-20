@@ -3,5 +3,5 @@
   "private": true,
   "type": "module",
   "description": "Only needed to regenerate the aircraft sprites (render/planes.mjs)",
-  "dependencies": { "playwright": "^1.65.0", "three": "0.170.0" }
+  "dependencies": { "playwright": "1.65.0", "three": "0.170.0" }
 }

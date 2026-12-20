@@ -16,6 +16,7 @@ import os
 import re
 import ssl
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -83,7 +84,7 @@ def get_json(url):
             return None
         raise
     except Exception as e:
-        if not _is_ssl_error(e):
+        if sys.platform != "darwin" or not _is_ssl_error(e):
             raise
         res = subprocess.run(
             ["curl", "-sS", "-g", "-m", "8", "--proto", "=https",
@@ -365,8 +366,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.path = "/index.html"
         super().do_GET()
 
-    def log_message(self, *args):
-        pass
+    def log_message(self, fmt, *args):
+        # Log 4xx/5xx responses (and unexpected errors) without flooding normal 200/304 access logs.
+        status = str(args[1]) if len(args) > 1 else ""
+        if status.startswith(("4", "5")):
+            sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
 
 
 if __name__ == "__main__":
