@@ -12,7 +12,7 @@ ENV NGINX_ENTRYPOINT_QUIET_LOGS=1
 
 USER root
 RUN rm -rf /usr/share/nginx/html/* /etc/nginx/conf.d/*
-COPY deploy/nginx.conf /etc/nginx/nginx.conf
+COPY --chmod=0644 deploy/nginx.conf /etc/nginx/nginx.conf
 
 # Only the public files. Not .git, server.py, tools/, render/, models/ or worker/.
 COPY index.html app.js data.js /usr/share/nginx/html/

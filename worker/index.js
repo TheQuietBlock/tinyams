@@ -16,6 +16,8 @@ const UPSTREAM_TIMEOUT_MS = 8000;
 const ERROR_TTL = 60;
 const HEX_RE = /^[0-9a-f]{6}$/;
 const ICAO_RE = /^[A-Z0-9]{4}$/;
+// Same shape app.js asks for: junk callsigns never reach adsbdb/hexdb.
+const CALLSIGN_RE = /^[A-Z]{3}[0-9][A-Z0-9]{0,4}$/;
 const UA = { 'User-Agent': 'tiny-schiphol/1.0 (+https://github.com/beerchristmas/tinyams)' };
 const ALLOWED_ORIGINS = new Set([
   'https://beerchristmas.github.io',
@@ -38,7 +40,7 @@ const json = (body, maxAge, request) => new Response(typeof body === 'string' ? 
 const key = (name) => new Request(`https://tinyams-cache.internal/${name}`);
 
 async function getJSON(url) {
-  const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), cf: { cacheTtl: 0 } });
+  const r = await fetch(url, { headers: UA, redirect: 'error', signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS), cf: { cacheTtl: 0 } });
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`${url}: ${r.status}`);
   return r.json();
@@ -190,7 +192,7 @@ export default {
     if (u.pathname === '/api/planes') return json(await planes(env), 2, request);
     if (u.pathname === '/api/route') {
       const cs = (u.searchParams.get('cs') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
-      if (!cs) return json('null', 3600, request);
+      if (!CALLSIGN_RE.test(cs)) return json('null', 3600, request);
       const { body, ok } = await route(cs);
       return json(body, ok ? 3600 : ERROR_TTL, request);
     }

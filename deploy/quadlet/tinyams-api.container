@@ -16,6 +16,8 @@ Volume=tinyams-parked.volume:/data:U,Z
 ReadOnly=true
 DropCapability=ALL
 NoNewPrivileges=true
+Memory=256M
+PidsLimit=64
 
 HealthCmd=python3 -c "import urllib.request as u; u.urlopen(u.Request('http://127.0.0.1:8000/api/route', headers={'Host': '127.0.0.1:8000'}), timeout=3)"
 HealthInterval=30s
