@@ -10,10 +10,12 @@ ContainerName=tinyams-web
 Pod=tinyams.pod
 
 ReadOnly=true
-Tmpfs=/tmp:rw,noexec,nosuid
-Tmpfs=/var/cache/nginx:rw,noexec,nosuid
+Tmpfs=/tmp:rw,noexec,nosuid,nodev,size=64m
+Tmpfs=/var/cache/nginx:rw,noexec,nosuid,nodev,size=16m
 DropCapability=ALL
 NoNewPrivileges=true
+Memory=128M
+PidsLimit=64
 
 HealthCmd=wget -q -O /dev/null http://127.0.0.1:8080/
 HealthInterval=30s

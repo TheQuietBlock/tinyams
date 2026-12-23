@@ -36,6 +36,14 @@ MAX_PARKED_ENTRIES = 500
 ERROR_TTL = 60
 HEX_RE = re.compile(r"^[0-9a-f]{6}$")
 ICAO_RE = re.compile(r"^[A-Z0-9]{4}$")
+# Same shape app.js asks for (/^[A-Z]{3}\d/): airline ICAO prefix + flight number. Anything else never
+# reaches the upstream APIs, so junk callsigns cannot flush the cache or amplify traffic to adsbdb/hexdb.
+CALLSIGN_RE = re.compile(r"^[A-Z]{3}[0-9][A-Z0-9]{0,4}$")
+# Bounded concurrency: at most MAX_THREADS request threads (the Pandora unit has PidsLimit=64) and at most
+# MAX_UPSTREAM upstream HTTPS calls at the same time.
+MAX_THREADS = int(os.environ.get("MAX_THREADS", "32"))
+MAX_UPSTREAM = 8
+UPSTREAM_WAIT = 10
 CSP = (
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
     "img-src 'self' https://airport-data.com https://*.airport-data.com "
@@ -48,12 +56,16 @@ _cache = {"t": 0.0, "body": b'{"ac":[],"src":null}'}
 _lookup = OrderedDict()  # key → (vervaltijd, waarde)
 _lock = threading.Lock()
 _lookup_lock = threading.Lock()
+_upstream_slots = threading.BoundedSemaphore(MAX_UPSTREAM)
+
+
+def _allowed_upstream(u):
+    return u.scheme == "https" and u.hostname in ALLOWED_UPSTREAM_HOSTS and u.port in (None, 443)
 
 
 class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        u = urllib.parse.urlparse(newurl)
-        if u.scheme != "https" or u.hostname not in ALLOWED_UPSTREAM_HOSTS:
+        if not _allowed_upstream(urllib.parse.urlparse(newurl)):
             raise urllib.error.URLError(f"Geblokkeerde redirect naar {newurl}")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
@@ -69,9 +81,17 @@ def _is_ssl_error(err):
 
 def get_json(url):
     """Eerst via Python; alleen bij een SSL-certificaatfout (bv. macOS) via curl."""
-    u = urllib.parse.urlparse(url)
-    if u.scheme != "https" or u.hostname not in ALLOWED_UPSTREAM_HOSTS:
+    if not _allowed_upstream(urllib.parse.urlparse(url)):
         raise ValueError(f"Niet-toegestane upstream URL: {url}")
+    if not _upstream_slots.acquire(timeout=UPSTREAM_WAIT):
+        raise RuntimeError("Te veel gelijktijdige upstream verzoeken")
+    try:
+        return _get_json(url)
+    finally:
+        _upstream_slots.release()
+
+
+def _get_json(url):
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "tiny-schiphol/1.0"})
         with _opener.open(req, timeout=8) as r:
@@ -134,9 +154,14 @@ AIRPORT = (52.283, 52.367, 4.700, 4.805)  # lat/lon-vak rond het vliegveld
 try:
     with open(PARKED_FILE, encoding="utf-8") as _f:
         _loaded = json.load(_f)
+    def _num(v):
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+    # A damaged entry (missing or non-numeric lat/lon/last) would raise on every fetch_planes() call.
     _parked = {
         k.lower(): v for k, v in _loaded.items()
         if isinstance(k, str) and HEX_RE.fullmatch(k.lower()) and isinstance(v, dict)
+        and all(_num(v.get(f)) for f in ("lat", "lon", "last"))
     } if isinstance(_loaded, dict) else {}
 except Exception:
     _parked = {}
@@ -305,6 +330,14 @@ def route(cs):
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
+    # Idle or slow clients cannot hold a request thread forever.
+    timeout = 10
+    server_version = "tinyams"
+    sys_version = ""
+
+    def version_string(self):
+        return self.server_version
+
     def end_headers(self):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
@@ -338,16 +371,35 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if not self.host_ok():
             self.send_error(403, "Onbekende host")
             return True
-        raw_path = urllib.parse.urlparse(self.path).path
+        # Split the path the same way translate_path() does (only on ? and #). urlparse() would treat
+        # "//.git/" as netloc ".git" with path "/", and drop ";params", so the allowlist would check a
+        # different path than the one served from disk.
+        raw_path = self.path.split("?", 1)[0].split("#", 1)[0]
         unquoted = urllib.parse.unquote(raw_path)
-        if raw_path != unquoted or not self.PUBLIC.fullmatch(unquoted):
+        if (not raw_path.startswith("/") or raw_path.startswith("//") or ";" in raw_path
+                or raw_path != unquoted or not self.PUBLIC.fullmatch(unquoted)):
             self.send_error(404)
             return True
         return False
 
+    def list_directory(self, path):
+        # Never list directories, whatever path reaches this.
+        self.send_error(404)
+        return None
+
     def do_HEAD(self):
-        if not self.refuse():
-            super().do_HEAD()
+        if self.refuse():
+            return
+        u = urllib.parse.urlparse(self.path)
+        if u.path.startswith("/api/"):
+            self.send_response(405)
+            self.send_header("Allow", "GET")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if u.path in ("/", ""):
+            self.path = "/index.html"
+        super().do_HEAD()
 
     def do_GET(self):
         if self.refuse():
@@ -358,7 +410,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.send_json(fetch_planes())
         if u.path == "/api/route":
             cs = re.sub(r"[^A-Z0-9]", "", q.get("cs", [""])[0].upper())[:8]
-            return self.send_json(route(cs) if cs else b"null")
+            return self.send_json(route(cs) if CALLSIGN_RE.fullmatch(cs) else b"null")
         if u.path == "/api/aircraft":
             hx = re.sub(r"[^a-f0-9]", "", q.get("hex", [""])[0].lower())[:6]
             return self.send_json(lookup(f"https://api.adsbdb.com/v0/aircraft/{hx}", 24 * 3600) if HEX_RE.fullmatch(hx) else b"null")
@@ -373,7 +425,32 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             sys.stderr.write("%s - %s\n" % (self.address_string(), fmt % args))
 
 
+class BoundedThreadingHTTPServer(http.server.ThreadingHTTPServer):
+    """ThreadingHTTPServer with a ceiling on request threads. When all slots are busy, new connections
+    wait in the listen backlog instead of spawning threads until the PID limit kills the server."""
+    daemon_threads = True
+    request_queue_size = 64
+
+    def __init__(self, *args, max_threads=MAX_THREADS, **kwargs):
+        self._slots = threading.BoundedSemaphore(max_threads)
+        super().__init__(*args, **kwargs)
+
+    def process_request(self, request, client_address):
+        self._slots.acquire()
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._slots.release()
+
+
 if __name__ == "__main__":
     os.chdir(APP_DIR)
     print(f"Tiny Schiphol draait op http://localhost:{PORT}", flush=True)
-    http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+    BoundedThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

@@ -1,7 +1,9 @@
 # Tiny Schiphol API container: server.py for the live data (/api/*), no pip dependencies.
 # Build from the repository root:
 #   podman build -f deploy/Containerfile.api -t localhost/tinyams-api:latest .
-FROM docker.io/library/python:3.13-alpine
+# Pinned by digest (multi-arch index, 2026-12-22, Python 3.13.18 on Alpine 3.25); to update, look up the
+# new digest with: skopeo inspect --raw docker://docker.io/library/python:3.13-alpine | sha256sum
+FROM docker.io/library/python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
 
 RUN addgroup -S -g 10001 tinyams \
  && adduser -S -D -H -u 10001 -G tinyams -s /sbin/nologin tinyams \
